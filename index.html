@@ -3289,8 +3289,40 @@
     // 5. SACRED 136.1HZ OM COSMIC DRONE (WEB AUDIO API)
     // =========================================================================
     let audioCtx = null;
+    let masterBus = null;
     let droneGain = null;
     let droneOscs = [];
+
+    function getMasterBus(ctx) {
+      if (!masterBus || masterBus.context !== ctx) {
+        const highpass = ctx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.setValueAtTime(80, ctx.currentTime);
+
+        const clarity = ctx.createBiquadFilter();
+        clarity.type = 'peaking';
+        clarity.frequency.setValueAtTime(2200, ctx.currentTime);
+        clarity.Q.setValueAtTime(0.9, ctx.currentTime);
+        clarity.gain.setValueAtTime(3, ctx.currentTime);
+
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-12, ctx.currentTime);
+        compressor.knee.setValueAtTime(12, ctx.currentTime);
+        compressor.ratio.setValueAtTime(4, ctx.currentTime);
+        compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+        compressor.release.setValueAtTime(0.14, ctx.currentTime);
+
+        const makeup = ctx.createGain();
+        makeup.gain.setValueAtTime(1.2, ctx.currentTime);
+
+        highpass.connect(clarity);
+        clarity.connect(compressor);
+        compressor.connect(makeup);
+        makeup.connect(ctx.destination);
+        masterBus = highpass;
+      }
+      return masterBus;
+    }
 
     function toggleOmDrone() {
       const btn = document.getElementById('sound-toggle-btn');
@@ -3305,8 +3337,8 @@
 
           droneGain = audioCtx.createGain();
           droneGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-          droneGain.gain.exponentialRampToValueAtTime(0.045, audioCtx.currentTime + 1.4);
-          droneGain.connect(audioCtx.destination);
+          droneGain.gain.exponentialRampToValueAtTime(0.38, audioCtx.currentTime + 1.4);
+          droneGain.connect(getMasterBus(audioCtx));
 
           const freqs = [136.1, 204.15, 272.2];
           droneOscs = freqs.map((f, idx) => {
@@ -3314,7 +3346,7 @@
             const g = audioCtx.createGain();
             osc.type = idx === 0 ? 'sine' : 'triangle';
             osc.frequency.value = f;
-            g.gain.value = idx === 0 ? 0.6 : (idx === 1 ? 0.22 : 0.14);
+            g.gain.value = idx === 0 ? 0.5 : (idx === 1 ? 0.38 : 0.28);
             osc.connect(g);
             g.connect(droneGain);
             osc.start();
@@ -3352,15 +3384,16 @@
         if (!audioCtx) audioCtx = new AudioContextClass();
         if (audioCtx.state === 'suspended') audioCtx.resume();
         const now = audioCtx.currentTime;
+        const dest = getMasterBus(audioCtx);
         [528, 1056, 1584].forEach((freq, idx) => {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(idx === 0 ? 0.14 : 0.05, now);
+          gain.gain.setValueAtTime(idx === 0 ? 0.62 : (idx === 1 ? 0.32 : 0.22), now);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + (2.4 - idx * 0.4));
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 2.5);
         });
@@ -5690,16 +5723,16 @@
       osc2.frequency.setValueAtTime(420, now);
       osc2.frequency.exponentialRampToValueAtTime(504, now + 0.5);
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(620, now);
-      filter.Q.setValueAtTime(3.2, now);
+      filter.frequency.setValueAtTime(680, now);
+      filter.Q.setValueAtTime(2.0, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.16, now + 0.35);
-      gain.gain.setValueAtTime(0.14, now + 1.8);
+      gain.gain.linearRampToValueAtTime(0.9, now + 0.35);
+      gain.gain.setValueAtTime(0.78, now + 1.8);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
       osc1.connect(filter);
       osc2.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(getMasterBus(ctx));
       osc1.start(now);
       osc2.start(now);
       osc1.stop(now + 2.65);
@@ -5710,6 +5743,7 @@
       const ctx = getAudioCtx();
       if (!ctx) return;
       const now = ctx.currentTime;
+      const dest = getMasterBus(ctx);
       [0, 0.14, 0.28, 0.42, 0.62, 0.76].forEach((offset, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -5717,10 +5751,10 @@
         const baseFreq = idx % 2 === 0 ? 195 : 245;
         osc.frequency.setValueAtTime(baseFreq, now + offset);
         osc.frequency.exponentialRampToValueAtTime(85, now + offset + 0.1);
-        gain.gain.setValueAtTime(0.24, now + offset);
+        gain.gain.setValueAtTime(0.78, now + offset);
         gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         osc.start(now + offset);
         osc.stop(now + offset + 0.13);
       });
@@ -6718,7 +6752,7 @@
     let aartiEngine = {
       activeDeityId: 'shiva',
       sourceMode: 'temple', // 'temple' or 'yt'
-      volume: 0.65,
+      volume: 0.9,
       voiceOn: false,
       timerId: null,
       step: 0,
@@ -6758,7 +6792,7 @@
         utter.lang = hiVoice ? hiVoice.lang : 'hi-IN';
         utter.rate = 0.82;
         utter.pitch = 1.0;
-        utter.volume = Math.min(1, aartiEngine.volume + 0.15);
+        utter.volume = 1.0;
         window.speechSynthesis.speak(utter);
       } catch (_) {}
     }
@@ -6771,8 +6805,8 @@
       const track = DEITY_AARTI_YT[deityId] || DEITY_AARTI_YT.shiva;
       const rootHz = track.root || 261.63;
       const master = ctx.createGain();
-      master.gain.setValueAtTime(aartiEngine.volume * 0.55, ctx.currentTime);
-      master.connect(ctx.destination);
+      master.gain.setValueAtTime(aartiEngine.volume * 1.2, ctx.currentTime);
+      master.connect(getMasterBus(ctx));
       aartiEngine.masterGain = master;
 
       // Warm Tanpura Sa + Pa Drone
@@ -6783,8 +6817,8 @@
         osc.type = idx === 0 ? 'sine' : 'triangle';
         osc.frequency.setValueAtTime(freq, ctx.currentTime);
         flt.type = 'lowpass';
-        flt.frequency.setValueAtTime(480, ctx.currentTime);
-        g.gain.setValueAtTime(idx === 0 ? 0.16 : 0.08, ctx.currentTime);
+        flt.frequency.setValueAtTime(560, ctx.currentTime);
+        g.gain.setValueAtTime(idx === 0 ? 0.26 : 0.16, ctx.currentTime);
         osc.connect(flt);
         flt.connect(g);
         g.connect(master);
@@ -6813,9 +6847,9 @@
         osc1.frequency.setValueAtTime(freq, now);
         osc2.frequency.setValueAtTime(freq * 2, now);
         flt.type = 'lowpass';
-        flt.frequency.setValueAtTime(1350, now);
+        flt.frequency.setValueAtTime(1900, now);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.24, now + 0.06);
+        g.gain.linearRampToValueAtTime(0.62, now + 0.06);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
         osc1.connect(flt);
         osc2.connect(flt);
@@ -6832,7 +6866,7 @@
           const mg = ctx.createGain();
           m1.type = 'sine';
           m1.frequency.setValueAtTime(s % 4 === 0 ? 3520 : 4186, now);
-          mg.gain.setValueAtTime(0.045, now);
+          mg.gain.setValueAtTime(0.18, now);
           mg.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
           m1.connect(mg);
           mg.connect(master);
@@ -6847,7 +6881,7 @@
           dk.type = 'sine';
           dk.frequency.setValueAtTime(s % 4 === 0 ? 115 : 140, now);
           dk.frequency.exponentialRampToValueAtTime(58, now + 0.12);
-          dkg.gain.setValueAtTime(s % 4 === 0 ? 0.22 : 0.12, now);
+          dkg.gain.setValueAtTime(s % 4 === 0 ? 0.52 : 0.32, now);
           dkg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
           dk.connect(dkg);
           dkg.connect(master);
@@ -7033,7 +7067,7 @@
       document.getElementById('aarti-vol-slider').addEventListener('input', (e) => {
         aartiEngine.volume = parseFloat(e.target.value);
         if (aartiEngine.masterGain && audioCtx) {
-          aartiEngine.masterGain.gain.setTargetAtTime(aartiEngine.volume * 0.55, audioCtx.currentTime, 0.05);
+          aartiEngine.masterGain.gain.setTargetAtTime(aartiEngine.volume * 1.2, audioCtx.currentTime, 0.05);
         }
       });
       document.getElementById('aarti-voice-toggle').addEventListener('click', () => {
@@ -7333,7 +7367,7 @@
           </button>
           <label class="flex items-center gap-1.5 text-[11px] text-slate-300">
             <span>🔊</span>
-            <input type="range" id="aarti-vol-slider" min="0" max="1" step="0.05" value="0.65" class="h-1.5 w-20 accent-amber-400" />
+            <input type="range" id="aarti-vol-slider" min="0" max="1" step="0.05" value="0.9" class="h-1.5 w-20 accent-amber-400" />
           </label>
         </div>
       </div>
